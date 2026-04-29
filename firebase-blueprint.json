@@ -1,0 +1,45 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Public profile and progress data for a learner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "completedLessons": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "completedCount": { "type": "integer" },
+        "lastActive": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName"]
+    },
+    "Comment": {
+      "title": "Lesson Comment",
+      "description": "A comment or tip left by a peer on a specific lesson.",
+      "type": "object",
+      "properties": {
+        "lessonId": { "type": "string" },
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["lessonId", "uid", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Store user progress and profile."
+    },
+    "/lessons/{lessonId}/comments/{commentId}": {
+      "schema": "Comment",
+      "description": "Peer comments for each lesson."
+    }
+  }
+}

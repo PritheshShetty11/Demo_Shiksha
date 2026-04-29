@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- User Profile & Progress ---
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn(); // For leaderboard
+      
+      function isValidUser(data) {
+        return data.uid == userId &&
+               data.displayName is string && data.displayName.size() <= 100 &&
+               (data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+               data.completedLessons is list && data.completedLessons.size() <= 500 &&
+               data.completedCount is int && data.completedCount >= 0 &&
+               data.lastActive == request.time;
+      }
+
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      
+      allow update: if isOwner(userId) && isValidUser(incoming()) && (
+        // Action: Update progress or profile
+        incoming().diff(existing()).affectedKeys().hasOnly(['completedLessons', 'completedCount', 'lastActive', 'displayName', 'photoURL'])
+      );
+    }
+
+    // --- Lesson Comments ---
+    match /lessons/{lessonId}/comments/{commentId} {
+      allow list: if isSignedIn() && isValidId(lessonId);
+      
+      function isValidComment(data) {
+        return data.lessonId == lessonId &&
+               data.uid == request.auth.uid &&
+               data.text is string && data.text.size() > 0 && data.text.size() <= 1000 &&
+               data.displayName is string &&
+               data.createdAt == request.time;
+      }
+
+      allow create: if isSignedIn() && isValidComment(incoming());
+      // Users shouldn't edit or delete comments for now to keep it simple, 
+      // but in real app we might allow it.
+    }
+  }
+}
